@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # Installe ou met à jour le blindtest sur le VPS (Debian/Ubuntu, Node 18+ et Caddy déjà installés).
 # À lancer en root depuis le dossier du projet copié sur le VPS. Peut être relancé sans danger :
 # les scores et le jeton (/var/lib/blindtest) ne sont jamais touchés.

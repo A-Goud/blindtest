@@ -92,3 +92,8 @@ a.btn { display: inline-block; text-decoration: none; color: inherit; }
 .login .hint { margin-top: 6px; }
 .login input { width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--line); background: #120f22; color: var(--fg); font: inherit; margin: 10px 0; }
 .err { color: #fca5a5; min-height: 1.4em; }
+/* Signature Alix Gen IA */
+.agi-mark{display:block;width:fit-content;margin:20px auto 14px;padding:4px 8px;font:500 12px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.05em;color:inherit;opacity:.5;text-decoration:none}
+.agi-mark:hover,.agi-mark:focus-visible{opacity:.9;text-decoration:underline}
+/* Sur l'écran du bar : discret, en coin, lisible de loin (sans faire défiler la page). */
+.agi-corner{position:fixed;left:1.6vmin;bottom:1.6vmin;margin:0;font-size:clamp(12px,2vmin,24px)}

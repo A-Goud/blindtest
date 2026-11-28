@@ -1,0 +1,13 @@
+{
+  "name": "blindtest-du-goud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Scores de blindtest : affichage pour l'écran du bar, télécommande et API pour Stream Deck.",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

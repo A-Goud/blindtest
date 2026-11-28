@@ -1,0 +1,19 @@
+[Unit]
+Description=Blindtest du Goud (scores)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/blindtest
+Environment=PORT=3100
+Environment=DATA_DIR=/var/lib/blindtest
+ExecStart=/usr/bin/node server/server.js
+Restart=always
+User=blindtest
+StateDirectory=blindtest
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

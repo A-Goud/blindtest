@@ -40,7 +40,7 @@ function showChooser(root) {
   hint.style.color = 'var(--muted)';
   hint.textContent = 'Un même nom ouvre la même table de scores : la télécommande la crée, l’écran l’affiche.';
   const title = document.createElement('h1');
-  title.textContent = 'Blindtest du Goud';
+  title.textContent = 'Blindtest';
   const buttons = document.createElement('div');
   buttons.className = 'bar';
   buttons.append(remoteBtn, screenBtn);

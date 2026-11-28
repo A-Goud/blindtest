@@ -1,7 +1,9 @@
 // Scores de blindtest : pages statiques + soirées (une table de scores par nom) + flux temps réel (SSE).
-// Comme les Jeux du Goud : pas de compte ni de mot de passe, le nom de la soirée donne accès.
+// Comme les Jeux du Goud : pas de compte. Le nom de la soirée suffit pour regarder l'écran ;
+// pour modifier les scores, il faut le code à 4 chiffres choisi par celui qui a créé la soirée.
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,7 +45,44 @@ function makeSoiree(saved, touched = Date.now()) {
     lastEvent: null, // dernier changement de points, pour animer l'affichage
     clients: new Set(), // flux SSE ouverts
     touched,
+    pin: saved?.pin?.salt && saved?.pin?.hash ? saved.pin : null, // { salt, hash } : jamais le code en clair
+    failN: 0, failSince: 0, pinLockUntil: 0, // essais ratés sur cette soirée
   };
+}
+
+// ---------- Code PIN ----------
+const PIN_RE = /^\d{4}$/;
+const IP_MAX_FAILS = 5; // essais ratés par adresse et par soirée avant blocage
+const IP_LOCK = 15 * 60_000;
+const SOIREE_MAX_FAILS = 50; // essais ratés (toutes adresses) par heure avant blocage de la soirée
+const SOIREE_LOCK = 3600_000;
+
+const hashPin = (pin) => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return { salt, hash: crypto.scryptSync(pin, salt, 32).toString('hex') };
+};
+const pinMatches = (rec, pin) =>
+  crypto.timingSafeEqual(crypto.scryptSync(pin, rec.salt, 32), Buffer.from(rec.hash, 'hex'));
+
+const ipFails = new Map(); // "soirée|adresse" -> { n, until, at }
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, f] of ipFails) if (now - f.at > IP_LOCK) ipFails.delete(k);
+}, 3600_000).unref();
+
+// 4 chiffres = 10 000 combinaisons : sans limite d'essais, ce serait trouvé en quelques minutes.
+function requirePin(name, s, pin, ip) {
+  const now = Date.now();
+  const key = `${name}|${ip}`;
+  const f = ipFails.get(key) || { n: 0, until: 0, at: now };
+  if (f.until > now || s.pinLockUntil > now) throw new ActionError('Trop d’essais, réessaie dans quelques minutes', 429);
+  if (PIN_RE.test(pin) && pinMatches(s.pin, pin)) { ipFails.delete(key); return; }
+  f.at = now;
+  if (++f.n >= IP_MAX_FAILS) { f.until = now + IP_LOCK; f.n = 0; }
+  ipFails.set(key, f);
+  if (now - s.failSince > SOIREE_LOCK) { s.failSince = now; s.failN = 0; }
+  if (++s.failN >= SOIREE_MAX_FAILS) s.pinLockUntil = now + SOIREE_LOCK;
+  throw new ActionError('Code incorrect', 403);
 }
 
 const soirees = new Map(); // nom -> soirée
@@ -61,7 +100,7 @@ try {
 
 let saveTimer = null;
 const snapshotAll = () => ({
-  soirees: Object.fromEntries([...soirees].map(([n, s]) => [n, { ...s.state, touched: s.touched }])),
+  soirees: Object.fromEntries([...soirees].map(([n, s]) => [n, { ...s.state, touched: s.touched, pin: s.pin }])),
 });
 function writeNow() {
   const tmp = STATE_FILE + '.tmp';
@@ -184,8 +223,9 @@ const actions = {
   },
 };
 
-// « open » crée la soirée si elle n'existe pas ; c'est le seul moyen d'en créer une (la télécommande
-// l'appelle à son ouverture), pour qu'une faute de frappe dans une URL ne crée pas de soirée fantôme.
+// « open » (avec un code) crée la soirée si elle n'existe pas ; c'est le seul moyen d'en créer une
+// (la télécommande l'appelle à son ouverture), pour qu'une faute de frappe dans une URL ne crée pas
+// de soirée fantôme.
 function openSoiree(name) {
   let s = soirees.get(name);
   if (!s) {
@@ -199,10 +239,26 @@ function openSoiree(name) {
   return s;
 }
 
-function run(name, action, params) {
-  if (action === 'open') return publicState(name, openSoiree(name));
+function run(name, action, params, ip) {
+  const pin = String(params.pin ?? '');
+  if (action === 'open') {
+    let s = soirees.get(name);
+    if (s?.pin) {
+      requirePin(name, s, pin, ip); // la soirée existe : il faut son code
+    } else {
+      // Nouvelle soirée (ou ancienne soirée sans code) : celui qui l'ouvre choisit le code.
+      if (!PIN_RE.test(pin)) throw new ActionError('Choisis un code à 4 chiffres');
+      s = openSoiree(name);
+      s.pin = hashPin(pin);
+      persist();
+    }
+    s.touched = Date.now();
+    return publicState(name, s);
+  }
   const s = soirees.get(name);
   if (!s) throw new ActionError('Soirée introuvable', 404);
+  if (!s.pin) throw new ActionError('Soirée sans code : ouvre la télécommande pour en choisir un', 403);
+  requirePin(name, s, pin, ip);
   const fn = Object.hasOwn(actions, action) ? actions[action] : null;
   if (!fn) throw new ActionError('Action inconnue');
   fn(s, params);
@@ -261,6 +317,13 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+// Derrière Caddy, la connexion vient de 127.0.0.1 : l'adresse du visiteur est dans X-Forwarded-For.
+function clientIp(req) {
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+  return (local && xff) || req.socket.remoteAddress || '?';
+}
+
 function soireeFrom(raw) {
   const name = normName(raw);
   if (!validName(name)) throw new ActionError('Nom de soirée invalide (2 à 24 lettres ou chiffres)');
@@ -308,7 +371,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const name = soireeFrom(params.s);
-      return send(res, 200, { ok: true, state: run(name, String(params.action), params) });
+      return send(res, 200, { ok: true, state: run(name, String(params.action), params, clientIp(req)) });
     }
 
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, pathname);

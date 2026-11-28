@@ -51,7 +51,15 @@ sudo systemctl reload caddy
 
 ## 5. Accès
 
-Il n'y a ni jeton ni mot de passe : on ouvre `https://blindtest.potodugoud.fr`, on saisit un **nom de soirée** et on choisit « Télécommande » (qui crée la soirée) ou « Écran ». Voir le README.
+Pas de compte : on ouvre `https://blindtest.potodugoud.fr`, on saisit un **nom de soirée** et un **code à 4 chiffres**, puis « Télécommande » (qui crée la soirée avec ce code) ; l'écran, lui, n'a besoin que du nom. Voir le README.
+
+Pour réinitialiser une soirée dont le code est perdu, arrêter le service, retirer son entrée de `/var/lib/blindtest/state.json`, puis redémarrer :
+
+```bash
+sudo systemctl stop blindtest
+sudo nano /var/lib/blindtest/state.json
+sudo systemctl start blindtest
+```
 
 ## 6. Carte sur la page d'accueil
 
@@ -61,5 +69,5 @@ Ajouter la carte « Blindtest » à `/var/www/accueil/index.html` (déjà prése
 
 1. `https://blindtest.potodugoud.fr` propose le choix de la soirée ; `/?s=NOM` affiche le classement, pastille « en direct » verte.
 2. La télécommande (`/controle?s=NOM`) ajoute des points et l'écran se met à jour sans recharger.
-3. Un nom invalide (`/api/do?s=a&action=open`) renvoie 400, une soirée inconnue 404.
+3. Un nom invalide (`/api/do?s=a&action=open`) renvoie 400, une soirée inconnue 404, un code faux 403 (puis 429 après 5 essais).
 4. Redémarrer le service (`systemctl restart blindtest`) : les scores sont conservés.

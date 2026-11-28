@@ -8,14 +8,14 @@ npm start   # http://localhost:3100
 
 ## Les soirées (comme dans les Jeux du Goud)
 
-Pas de compte ni de mot de passe : une table de scores s'ouvre par un **nom de soirée**, par exemple `quiz-du-vendredi` (« Quiz du Vendredi ! » est transformé automatiquement). Sur la page d'accueil du site, on saisit le nom puis on choisit :
+Pas de compte : une table de scores s'ouvre par un **nom de soirée**, par exemple `quiz-du-vendredi` (« Quiz du Vendredi ! » est transformé automatiquement), et se pilote avec un **code à 4 chiffres** choisi à la création. Sur la page d'accueil du site, on saisit le nom puis :
 
-- **🎛 Télécommande** : ouvre la soirée, et la **crée** si elle n'existe pas encore ;
-- **📺 Écran** : affiche la soirée (il attend tout seul que la télécommande l'ait créée).
+- **🎛 Télécommande** (nom + code) : **crée** la soirée avec ce code si elle n'existe pas ; sinon, il faut son code. Le navigateur s'en souvient, pas besoin de le retaper ;
+- **📺 Écran** (nom seul) : affiche la soirée, sans code (il attend tout seul que la télécommande l'ait créée).
 
 Chaque soirée a ses équipes et ses scores. Elle est supprimée après 30 jours sans activité (100 soirées maximum). Les liens directs sont `/?s=NOM` (écran) et `/controle?s=NOM` (télécommande) ; le volet « Liens » de la télécommande les affiche.
 
-**Qui a le nom a la main** : n'importe qui connaissant le nom d'une soirée peut modifier ses scores. Choisis un nom pas trop évident et ne l'affiche pas sur l'écran du bar.
+**Sécurité du code** : tout ce qui modifie les scores (télécommande, Stream Deck) exige le code ; regarder l'écran n'en exige pas. Le code est stocké haché (jamais en clair). Comme 4 chiffres ne font que 10 000 combinaisons, les essais ratés sont limités : 5 erreurs depuis une même adresse bloquent cette adresse 15 minutes, et 50 erreurs en une heure bloquent la soirée une heure. Une ancienne soirée sans code reçoit celui de la première télécommande qui l'ouvre.
 
 ## Les trois pages
 
@@ -32,12 +32,12 @@ Chaque soirée a ses équipes et ses scores. Elle est supprimée après 30 jours
 Chaque touche appelle une URL. Avec le plugin gratuit « API Ninja » (ou « Web Requests »), choisir une requête GET :
 
 ```
-https://blindtest.potodugoud.fr/api/do?s=NOM&action=add&team=1&points=1
+https://blindtest.potodugoud.fr/api/do?s=NOM&pin=1234&action=add&team=1&points=1
 ```
 
 | Paramètre `action` | Effet | Autres paramètres |
 |---|---|---|
-| `open` | crée la soirée si besoin (la télécommande le fait déjà) | |
+| `open` | crée la soirée avec ce code si besoin, sinon vérifie le code (la télécommande le fait déjà) | `s`, `pin` |
 | `add` | ajoute (ou retire, si négatif) des points | `team` (numéro dans la liste, 1 = première), `points` (entier, défaut 1) |
 | `set` | fixe un score | `team`, `score` |
 | `undo` | annule la dernière action | |
@@ -47,9 +47,9 @@ https://blindtest.potodugoud.fr/api/do?s=NOM&action=add&team=1&points=1
 | `editTeam` | renomme ou recolore | `team`, `name`, `color` |
 | `removeTeam` | supprime une équipe | `team` |
 
-Disposition type pour 4 équipes : une rangée +1 (une touche par équipe), une rangée +2, une touche −1 par équipe, plus « Annuler » et « Masquer/révéler ». Le même point d'entrée accepte du JSON en POST (`{"s":"NOM","action":"add","team":1,"points":1}`). La soirée doit déjà exister : ouvre d'abord la télécommande une fois.
+Disposition type pour 4 équipes : une rangée +1 (une touche par équipe), une rangée +2, une touche −1 par équipe, plus « Annuler » et « Masquer/révéler ». Le même point d'entrée accepte du JSON en POST (`{"s":"NOM","pin":"1234","action":"add","team":1,"points":1}`). La soirée doit déjà exister : ouvre d'abord la télécommande une fois.
 
-Attention : l'URL d'une touche contient le nom de la soirée, donc la possibilité de modifier ses scores. Ne pas la partager.
+Attention : l'URL d'une touche contient le code de la soirée (`pin=`). Ne pas la partager.
 
 ## Structure
 
@@ -62,5 +62,5 @@ Attention : l'URL d'une touche contient le nom de la soirée, donc la possibilit
 ## Limites connues
 
 - Les noms de soirée sont globaux au site : deux bars qui choisiraient le même nom partageraient les mêmes scores.
-- Pas de mot de passe : quiconque connaît le nom d'une soirée peut modifier ses scores (même choix que les Jeux du Goud).
+- Le code n'a que 4 chiffres : suffisant pour un bar grâce à la limite d'essais, pas pour des données sensibles. Il n'y a pas de « code oublié » : le code d'une soirée ne se change pas, il faut attendre qu'elle expire (30 jours sans activité) ou la supprimer côté serveur.
 - L'historique d'annulation est perdu au redémarrage du serveur (les scores, eux, sont conservés).

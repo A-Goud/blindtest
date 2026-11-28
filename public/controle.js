@@ -3,6 +3,7 @@ const app = document.getElementById('app');
 const STEPS = [-1, 1, 2, 5];
 const soiree = currentSoiree();
 let state = null;
+let pin = soiree ? getPin(soiree) : '';
 let toastTimer;
 let es;
 
@@ -31,9 +32,17 @@ async function act(action, params = {}) {
     const r = await fetch('api/do', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action, s: soiree, ...params }),
+      body: JSON.stringify({ action, s: soiree, pin, ...params }),
     });
     const j = await r.json();
+    if (r.status === 403) { // code absent ou refusé : on le redemande
+      es?.close();
+      state = null;
+      clearPin(soiree);
+      pin = '';
+      askPin(app, soiree, j.error, enter);
+      return;
+    }
     if (!r.ok) return toast(j.error || 'Erreur');
     state = j.state;
     draw();
@@ -76,8 +85,8 @@ function draw() {
     h('summary', {}, 'Liens (écran, Stream Deck)'),
     h('p', { class: 'hint' }, 'Adresse de l’écran du bar :'),
     readonlyInput(`${location.origin}/?s=${q}`),
-    h('p', { class: 'hint' }, 'Touche Stream Deck « ouvrir une URL » (exemple : +1 à l’équipe 1) :'),
-    readonlyInput(`${location.origin}/api/do?s=${q}&action=add&team=1&points=1`),
+    h('p', { class: 'hint' }, 'Touche Stream Deck « ouvrir une URL » (exemple : +1 à l’équipe 1). Elle contient le code : ne la partage pas.'),
+    readonlyInput(`${location.origin}/api/do?s=${q}&pin=${pin}&action=add&team=1&points=1`),
     h('div', { class: 'bar' }, h('a', { class: 'btn', href: './' }, 'Changer de soirée')));
 
   app.replaceChildren(h('div', { class: 'remote' },
@@ -98,10 +107,17 @@ function start() {
   };
 }
 
+// « open » crée la soirée si elle n'existe pas encore (avec ce code), ou vérifie le code d'une soirée
+// existante ; ensuite on suit le flux en direct.
+function enter(newPin) {
+  if (newPin !== undefined) pin = newPin;
+  if (!pin) return askPin(app, soiree, '', enter);
+  act('open').then((j) => j && start());
+}
+
 if (!soiree) {
   showChooser(app);
 } else {
   rememberSoiree(soiree);
-  // « open » crée la soirée si elle n'existe pas encore, puis on suit le flux en direct.
-  act('open').then((j) => j && start());
+  enter();
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installe ou met à jour le blindtest sur le VPS (Debian/Ubuntu, Node 18+ et Caddy déjà installés).
 # À lancer en root depuis le dossier du projet copié sur le VPS. Peut être relancé sans danger :
-# les scores et le jeton (/var/lib/blindtest) ne sont jamais touchés.
+# les soirées et leurs scores (/var/lib/blindtest) ne sont jamais touchés.
 #
 # Usage : sudo PORT=3200 bash deploy/setup.sh
 #   variables facultatives : DOMAIN=blindtest.potodugoud.fr  PORT=3100 (à changer s'il est pris)
@@ -59,15 +59,14 @@ else
   fi
 fi
 
-# Attendre que le serveur réponde, puis afficher le jeton
+# Attendre que le serveur réponde (la page d'accueil est servie sans soirée)
 for _ in $(seq 1 20); do
-  curl -fsS "http://127.0.0.1:$PORT/api/state" >/dev/null 2>&1 && break
+  curl -fsS "http://127.0.0.1:$PORT/" >/dev/null 2>&1 && break
   sleep 0.5
 done
-curl -fsS "http://127.0.0.1:$PORT/api/state" >/dev/null || { echo "Le service ne répond pas : journalctl -u blindtest -n 30" >&2; exit 1; }
+curl -fsS "http://127.0.0.1:$PORT/" >/dev/null || { echo "Le service ne répond pas : journalctl -u blindtest -n 30" >&2; exit 1; }
 
 echo
 echo "OK : https://$DOMAIN"
-echo "Télécommande (à ouvrir une fois sur le téléphone) :"
-echo "  https://$DOMAIN/controle#token=$(cat "$DATA/token.txt")"
+echo "Ouvre le site, saisis un nom de soirée, puis « Télécommande » (téléphone) et « Écran » (TV)."
 echo "Rappel : le DNS « $DOMAIN » doit pointer vers ce serveur pour que HTTPS se mette en place."

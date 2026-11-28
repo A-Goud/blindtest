@@ -9,7 +9,7 @@ scp -r blindtest_du_goud USER@VPS:/tmp/
 ssh USER@VPS 'sudo bash /tmp/blindtest_du_goud/deploy/setup.sh'
 ```
 
-Le script fait les étapes 2 à 4 ci-dessous, affiche le lien de la télécommande avec le jeton, et peut être relancé pour mettre à jour (`PORT=` et `DOMAIN=` en variables si besoin). Il refuse de continuer si le port est pris et restaure le Caddyfile si la configuration devient invalide. Il reste à faire le DNS (étape 1) et la carte d'accueil (étape 6).
+Le script fait les étapes 2 à 4 ci-dessous, affiche l'adresse du site, et peut être relancé pour mettre à jour (`PORT=` et `DOMAIN=` en variables si besoin). Il refuse de continuer si le port est pris et restaure le Caddyfile si la configuration devient invalide. Il reste à faire le DNS (étape 1) et la carte d'accueil (étape 6).
 
 ## Détail des étapes
 
@@ -36,7 +36,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now blindtest
 ```
 
-Les scores et le jeton sont conservés dans `/var/lib/blindtest` (`state.json`, `token.txt`), donc un redémarrage du serveur ne perd rien.
+Les soirées et leurs scores sont conservés dans `/var/lib/blindtest/state.json`, donc un redémarrage du serveur ne perd rien. (Les anciennes versions y laissaient aussi un `token.txt`, devenu inutile : il peut être supprimé.)
 
 ## 4. Caddy
 
@@ -49,15 +49,9 @@ sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
-## 5. Jeton de contrôle
+## 5. Accès
 
-Récupérer le jeton généré au premier démarrage :
-
-```bash
-sudo cat /var/lib/blindtest/token.txt
-```
-
-Ouvrir une fois `https://blindtest.potodugoud.fr/controle#token=LE_JETON` sur le téléphone : le jeton est mémorisé dans le navigateur et retiré de l'URL. Pour en imposer un, définir `Environment=CONTROL_TOKEN=...` dans le service. Pour le changer, supprimer `token.txt` et redémarrer.
+Il n'y a ni jeton ni mot de passe : on ouvre `https://blindtest.potodugoud.fr`, on saisit un **nom de soirée** et on choisit « Télécommande » (qui crée la soirée) ou « Écran ». Voir le README.
 
 ## 6. Carte sur la page d'accueil
 
@@ -65,7 +59,7 @@ Ajouter la carte « Blindtest » à `/var/www/accueil/index.html` (déjà prése
 
 ## À vérifier après la mise en ligne
 
-1. `https://blindtest.potodugoud.fr` affiche le classement, pastille « en direct » verte.
-2. La télécommande ajoute des points et l'écran se met à jour sans recharger.
-3. Un appel sans jeton à `/api/do` renvoie 401.
+1. `https://blindtest.potodugoud.fr` propose le choix de la soirée ; `/?s=NOM` affiche le classement, pastille « en direct » verte.
+2. La télécommande (`/controle?s=NOM`) ajoute des points et l'écran se met à jour sans recharger.
+3. Un nom invalide (`/api/do?s=a&action=open`) renvoie 400, une soirée inconnue 404.
 4. Redémarrer le service (`systemctl restart blindtest`) : les scores sont conservés.

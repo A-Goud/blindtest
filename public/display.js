@@ -57,8 +57,10 @@ function render(state) {
   }
 }
 
+const soiree = currentSoiree();
+
 function connect() {
-  const es = new EventSource('api/events');
+  const es = new EventSource(`api/events?s=${encodeURIComponent(soiree)}`);
   es.onmessage = (m) => {
     statusEl.className = 'status';
     statusEl.lastChild.textContent = 'en direct';
@@ -69,7 +71,37 @@ function connect() {
     statusEl.lastChild.textContent = 'reconnexion…';
   };
 }
-connect();
+
+// La soirée est créée par la télécommande : tant qu'elle n'existe pas, on attend.
+async function waitThenConnect() {
+  for (;;) {
+    try {
+      const r = await fetch(`api/state?s=${encodeURIComponent(soiree)}`);
+      if (r.ok) { rowsEl.replaceChildren(); return connect(); }
+      if (r.status !== 404) break;
+    } catch {}
+    if (!rowsEl.firstChild) {
+      const p = document.createElement('p');
+      p.className = 'wait';
+      p.textContent = `En attente de la télécommande pour « ${soiree} »…`;
+      rowsEl.append(p);
+    }
+    await new Promise((res) => setTimeout(res, 3000));
+  }
+  statusEl.className = 'status off';
+  statusEl.lastChild.textContent = 'erreur';
+}
+
+if (!soiree) {
+  document.querySelector('.board').remove();
+  statusEl.remove();
+  document.getElementById('gear').remove();
+  showChooser(document.body);
+} else {
+  rememberSoiree(soiree);
+  document.getElementById('gear').href = `controle?s=${encodeURIComponent(soiree)}`;
+  waitThenConnect();
+}
 
 // Fait apparaître l'engrenage (lien vers la télécommande) 3 s après le dernier mouvement.
 let idle;

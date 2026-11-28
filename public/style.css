@@ -44,6 +44,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: fixed; top: 1.2vmin; right: 1.6vmin; font-size: 1.8vmin; color: var(--muted);
   display: flex; align-items: center; gap: .8vmin;
 }
+.wait { text-align: center; color: var(--muted); font-size: 3.5vmin; margin-top: 12vmin; }
+
 /* Engrenage : invisible à l'écran du bar, il apparaît quand on bouge la souris ou touche l'écran. */
 .gear {
   position: fixed; bottom: 1.6vmin; right: 1.6vmin; width: 5.5vmin; height: 5.5vmin; min-width: 40px; min-height: 40px;
@@ -80,6 +82,8 @@ summary { cursor: pointer; font-weight: 600; }
 .edit { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .edit input[type=text] { flex: 1; min-width: 0; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #120f22; color: var(--fg); font: inherit; }
 .edit input[type=color] { width: 44px; height: 40px; padding: 0; border: 0; background: none; }
+.hint { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
+a.btn { display: inline-block; text-decoration: none; color: inherit; }
 .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #000c; padding: 10px 16px; border-radius: 10px; max-width: 90vw; }
 .login { max-width: 420px; margin: 18vh auto 0; padding: 0 16px; }
 .login input { width: 100%; padding: 14px; border-radius: 10px; border: 1px solid var(--line); background: #120f22; color: var(--fg); font: inherit; margin: 10px 0; }

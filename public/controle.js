@@ -1,20 +1,10 @@
 // Télécommande : gros boutons pour ajouter des points, utilisable au téléphone.
 const app = document.getElementById('app');
 const STEPS = [-1, 1, 2, 5];
-let token = '';
+const soiree = currentSoiree();
 let state = null;
 let toastTimer;
-
-try {
-  const m = location.hash.match(/token=([^&]+)/);
-  if (m) {
-    token = decodeURIComponent(m[1]);
-    localStorage.setItem('blindtest-token', token);
-    history.replaceState(null, '', location.pathname); // le jeton ne reste pas dans l'URL
-  } else {
-    token = localStorage.getItem('blindtest-token') || '';
-  }
-} catch {}
+let es;
 
 const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
@@ -40,36 +30,25 @@ async function act(action, params = {}) {
   try {
     const r = await fetch('api/do', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ action, ...params }),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, s: soiree, ...params }),
     });
     const j = await r.json();
-    if (r.status === 401) { token = ''; try { localStorage.removeItem('blindtest-token'); } catch {} return login('Jeton refusé.'); }
     if (!r.ok) return toast(j.error || 'Erreur');
     state = j.state;
     draw();
+    return j;
   } catch {
     toast('Serveur injoignable');
   }
 }
 
-function login(error = '') {
-  const input = h('input', { type: 'password', placeholder: 'Jeton de contrôle', autocomplete: 'current-password' });
-  const err = h('div', { class: 'err' }, error);
-  const go = async () => {
-    token = input.value.trim();
-    const r = await fetch('api/auth', { method: 'POST', body: JSON.stringify({ token }) }).catch(() => null);
-    if (r && r.ok) { try { localStorage.setItem('blindtest-token', token); } catch {} start(); }
-    else err.textContent = r ? 'Jeton refusé.' : 'Serveur injoignable.';
-  };
-  input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
-  app.replaceChildren(h('div', { class: 'login' }, h('h1', {}, 'Télécommande'), input, err, h('button', { class: 'btn', onclick: go }, 'Entrer')));
-  input.focus();
-}
+const readonlyInput = (value) =>
+  h('div', { class: 'edit' }, h('input', { type: 'text', value, readOnly: true, onclick: (e) => e.target.select(), 'aria-label': value }));
 
 function draw() {
   if (!state) return;
-  const open = document.querySelector('details')?.open;
+  const open = [...document.querySelectorAll('details')].map((d) => d.open);
 
   const teams = state.teams.map((t, i) =>
     h('section', { class: 'team', style: `--c:${t.color}` },
@@ -77,7 +56,7 @@ function draw() {
       h('div', { class: 'pts' }, STEPS.map((n) =>
         h('button', { class: n > 0 ? 'plus' : 'minus', onclick: () => act('add', { id: t.id, points: n }) }, n > 0 ? `+${n}` : `−${-n}`)))));
 
-  const manage = h('details', { open: !!open },
+  const manage = h('details', { open: !!open[0] },
     h('summary', {}, 'Gérer les équipes'),
     state.teams.map((t) => {
       const name = h('input', { type: 'text', value: t.name, maxLength: 24, 'aria-label': 'Nom' });
@@ -92,18 +71,26 @@ function draw() {
       h('button', { class: 'btn', onclick: () => act('addTeam') }, '+ Ajouter une équipe'),
       h('button', { class: 'btn danger', onclick: () => confirm('Remettre tous les scores à zéro ?') && act('reset') }, 'Scores à zéro')));
 
+  const q = encodeURIComponent(soiree);
+  const links = h('details', { open: !!open[1] },
+    h('summary', {}, 'Liens (écran, Stream Deck)'),
+    h('p', { class: 'hint' }, 'Adresse de l’écran du bar :'),
+    readonlyInput(`${location.origin}/?s=${q}`),
+    h('p', { class: 'hint' }, 'Touche Stream Deck « ouvrir une URL » (exemple : +1 à l’équipe 1) :'),
+    readonlyInput(`${location.origin}/api/do?s=${q}&action=add&team=1&points=1`),
+    h('div', { class: 'bar' }, h('a', { class: 'btn', href: './' }, 'Changer de soirée')));
+
   app.replaceChildren(h('div', { class: 'remote' },
-    h('h1', {}, 'Télécommande', h('a', { href: './', target: '_blank', rel: 'noopener' }, 'Ouvrir l’affichage ↗')),
+    h('h1', {}, `Télécommande · ${soiree}`, h('a', { href: `./?s=${q}`, target: '_blank', rel: 'noopener' }, 'Ouvrir l’affichage ↗')),
     h('div', { class: 'bar' },
       h('button', { class: 'btn', disabled: !state.canUndo, onclick: () => act('undo') }, '↶ Annuler'),
       h('button', { class: 'btn', onclick: () => act('toggle') }, state.hidden ? '👁 Révéler les scores' : '🙈 Masquer les scores')),
-    teams, manage));
+    teams, manage, links));
 }
 
-let es;
 function start() {
   es?.close();
-  es = new EventSource('api/events');
+  es = new EventSource(`api/events?s=${encodeURIComponent(soiree)}`);
   es.onmessage = (m) => {
     state = JSON.parse(m.data);
     // Ne pas reconstruire l'écran pendant la saisie d'un nom.
@@ -111,4 +98,10 @@ function start() {
   };
 }
 
-if (token) start(); else login();
+if (!soiree) {
+  showChooser(app);
+} else {
+  rememberSoiree(soiree);
+  // « open » crée la soirée si elle n'existe pas encore, puis on suit le flux en direct.
+  act('open').then((j) => j && start());
+}

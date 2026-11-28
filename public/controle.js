@@ -1,7 +1,19 @@
 // Télécommande : gros boutons pour ajouter des points, utilisable au téléphone.
 const app = document.getElementById('app');
-const STEPS = [-1, 1, 2, 5];
+const DEFAULT_STEPS = [-1, 1, 2, 5];
 const soiree = currentSoiree();
+
+// Montants des 4 boutons : réglage propre à ce téléphone (navigateur), pas à la soirée.
+const validStep = (n) => Number.isInteger(n) && n !== 0 && Math.abs(n) <= 1000;
+function loadSteps() {
+  try {
+    const s = JSON.parse(localStorage.getItem('blindtest-steps'));
+    if (Array.isArray(s) && s.length === 4 && s.every(validStep)) return s;
+  } catch {}
+  return [...DEFAULT_STEPS];
+}
+function saveSteps() { try { localStorage.setItem('blindtest-steps', JSON.stringify(steps)); } catch {} }
+let steps = loadSteps();
 let state = null;
 let pin = soiree ? getPin(soiree) : '';
 let toastTimer;
@@ -55,15 +67,58 @@ async function act(action, params = {}) {
 const readonlyInput = (value) =>
   h('div', { class: 'edit' }, h('input', { type: 'text', value, readOnly: true, onclick: (e) => e.target.select(), 'aria-label': value }));
 
+const stepButtons = (t) => steps.map((n) =>
+  h('button', { class: n > 0 ? 'plus' : 'minus', onclick: () => act('add', { id: t.id, points: n }) }, n > 0 ? `+${n}` : `−${-n}`));
+
+// Toucher le score le remplace par un champ : Entrée ou un tap ailleurs valide, Échap annule.
+function editScore(btn, t) {
+  const input = h('input', { type: 'number', class: 'tscore-input', value: t.score, step: 1, inputMode: 'numeric', title: `Score de ${t.name}` });
+  let done = false;
+  const commit = () => {
+    if (done) return;
+    done = true;
+    const v = Number(input.value);
+    if (input.value.trim() === '' || !Number.isInteger(v) || Math.abs(v) > 100000) { toast('Score invalide (entier, 100 000 au maximum)'); return draw(); }
+    if (v === t.score) return draw();
+    act('set', { id: t.id, score: v });
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') input.blur();
+    if (e.key === 'Escape') { done = true; draw(); }
+  });
+  input.addEventListener('blur', commit);
+  btn.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
 function draw() {
   if (!state) return;
   const open = [...document.querySelectorAll('details')].map((d) => d.open);
 
   const teams = state.teams.map((t, i) =>
     h('section', { class: 'team', style: `--c:${t.color}` },
-      h('div', { class: 'head' }, h('span', { class: 'tname' }, `${i + 1}. ${t.name}`), h('span', { class: 'tscore' }, t.score)),
-      h('div', { class: 'pts' }, STEPS.map((n) =>
-        h('button', { class: n > 0 ? 'plus' : 'minus', onclick: () => act('add', { id: t.id, points: n }) }, n > 0 ? `+${n}` : `−${-n}`)))));
+      h('div', { class: 'head' },
+        h('span', { class: 'tname' }, `${i + 1}. ${t.name}`),
+        h('button', { class: 'tscore', title: 'Toucher pour fixer le score', onclick: (e) => editScore(e.currentTarget, t) }, t.score)),
+      h('div', { class: 'pts' }, stepButtons(t))));
+
+  const stepsBox = h('details', { open: !!open[1] },
+    h('summary', {}, 'Montants des boutons'),
+    h('p', { class: 'hint' }, 'Points ajoutés par chacun des 4 boutons (négatif pour en retirer). Réglage propre à ce téléphone.'),
+    h('div', { class: 'edit' }, steps.map((n, i) => {
+      const input = h('input', { type: 'number', value: n, step: 1, inputMode: 'numeric', title: `Bouton ${i + 1}` });
+      input.addEventListener('change', () => {
+        const v = Number(input.value);
+        if (input.value.trim() === '' || !validStep(v)) { toast('Entier non nul, 1000 au maximum'); input.value = steps[i]; return; }
+        steps[i] = v;
+        saveSteps();
+        // Mise à jour des boutons sans reconstruire la page, pour ne pas perdre le champ suivant.
+        document.querySelectorAll('.pts').forEach((c, k) => state.teams[k] && c.replaceChildren(...stepButtons(state.teams[k])));
+      });
+      return input;
+    })),
+    h('div', { class: 'bar' }, h('button', { class: 'btn', onclick: () => { steps = [...DEFAULT_STEPS]; saveSteps(); draw(); } }, 'Valeurs par défaut')));
 
   const manage = h('details', { open: !!open[0] },
     h('summary', {}, 'Gérer les équipes'),
@@ -81,7 +136,7 @@ function draw() {
       h('button', { class: 'btn danger', onclick: () => confirm('Remettre tous les scores à zéro ?') && act('reset') }, 'Scores à zéro')));
 
   const q = encodeURIComponent(soiree);
-  const links = h('details', { open: !!open[1] },
+  const links = h('details', { open: !!open[2] },
     h('summary', {}, 'Liens (écran, Stream Deck)'),
     h('p', { class: 'hint' }, 'Adresse de l’écran du bar :'),
     readonlyInput(`${location.origin}/?s=${q}`),
@@ -94,7 +149,7 @@ function draw() {
     h('div', { class: 'bar' },
       h('button', { class: 'btn', disabled: !state.canUndo, onclick: () => act('undo') }, '↶ Annuler'),
       h('button', { class: 'btn', onclick: () => act('toggle') }, state.hidden ? '👁 Révéler les scores' : '🙈 Masquer les scores')),
-    teams, manage, links));
+    teams, manage, stepsBox, links));
 }
 
 function start() {
@@ -102,8 +157,8 @@ function start() {
   es = new EventSource(`api/events?s=${encodeURIComponent(soiree)}`);
   es.onmessage = (m) => {
     state = JSON.parse(m.data);
-    // Ne pas reconstruire l'écran pendant la saisie d'un nom.
-    if (!(document.activeElement && document.activeElement.matches('input[type=text]'))) draw();
+    // Ne pas reconstruire l'écran pendant la saisie d'un nom, d'un score ou d'un montant.
+    if (!(document.activeElement && document.activeElement.matches('input[type=text], input[type=number]'))) draw();
   };
 }
 

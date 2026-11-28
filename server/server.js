@@ -18,7 +18,7 @@ const MAX_TEAMS = 12;
 const MAX_HISTORY = 50;
 const MAX_POINTS = 1000;
 const MAX_SOIREES = 100;
-const SOIREE_TTL = 30 * 24 * 3600_000; // une soirée sans activité depuis 30 jours est supprimée
+const SOIREE_TTL = 24 * 3600_000; // une soirée sans activité depuis 1 jour est supprimée
 const LEGACY_NAME = 'blindtest'; // nom donné à la table de scores de l'ancienne version (sans soirées)
 const PALETTE = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#f97316', '#06b6d4', '#6366f1', '#e11d48'];
 

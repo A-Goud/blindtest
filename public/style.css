@@ -80,7 +80,9 @@ body.active { cursor: default; }
 details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 14px; }
 summary { cursor: pointer; font-weight: 600; }
 .edit { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-.edit input[type=text] { flex: 1; min-width: 0; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #120f22; color: var(--fg); font: inherit; }
+button.tscore { background: none; border: 0; padding: 0; margin: 0; color: inherit; cursor: pointer; border-bottom: 2px dotted var(--muted); }
+.tscore-input { width: 7rem; padding: 2px 8px; font: inherit; font-size: 1.5rem; font-weight: 800; text-align: right; border-radius: 8px; border: 1px solid var(--c); background: #120f22; color: var(--fg); }
+.edit input[type=text], .edit input[type=number] { flex: 1; min-width: 0; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #120f22; color: var(--fg); font: inherit; }
 .edit input[type=color] { width: 44px; height: 40px; padding: 0; border: 0; background: none; }
 .hint { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
 a.btn { display: inline-block; text-decoration: none; color: inherit; }

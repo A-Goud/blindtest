@@ -44,6 +44,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: fixed; top: 1.2vmin; right: 1.6vmin; font-size: 1.8vmin; color: var(--muted);
   display: flex; align-items: center; gap: .8vmin;
 }
+/* Engrenage : invisible à l'écran du bar, il apparaît quand on bouge la souris ou touche l'écran. */
+.gear {
+  position: fixed; bottom: 1.6vmin; right: 1.6vmin; width: 5.5vmin; height: 5.5vmin; min-width: 40px; min-height: 40px;
+  display: grid; place-items: center; border-radius: 50%; font-size: 3vmin; text-decoration: none; color: var(--fg);
+  background: #000a; opacity: 0; transition: opacity .3s;
+}
+body.active .gear, .gear:focus-visible { opacity: 1; }
+body.active { cursor: default; }
 .status i { width: 1.2vmin; height: 1.2vmin; border-radius: 50%; background: #4ade80; }
 .status.off i { background: #f87171; }
 

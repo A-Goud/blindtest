@@ -70,3 +70,13 @@ function connect() {
   };
 }
 connect();
+
+// Fait apparaître l'engrenage (lien vers la télécommande) 3 s après le dernier mouvement.
+let idle;
+for (const type of ['mousemove', 'touchstart', 'keydown']) {
+  addEventListener(type, () => {
+    document.body.classList.add('active');
+    clearTimeout(idle);
+    idle = setTimeout(() => document.body.classList.remove('active'), 3000);
+  }, { passive: true });
+}
